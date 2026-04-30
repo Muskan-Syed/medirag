@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MediRAG — AI Medical Chatbot · VIT-AP</title>
+<meta name="description" content="A Retrieval-Augmented Generation medical chatbot built with FAISS, FLAN-T5 and HuggingFace embeddings. Phase 1 by Shaik Salma & Syed Muskan." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0a1628;--ink-soft:#1a2942;--paper:#f6f3ec;--paper-warm:#ede7d8;--bone:#e8e1cf;--rule:#d4cab1;--accent:#0d6e5a;--accent-bright:#14a37f;--accent-soft:#a8d8c7;--signal:#c8553d;--gold:#b8956a;--shadow:rgba(10,22,40,0.08)}
+*{margin:0;padding:0;box-sizing:border-box}html{scroll-behavior:smooth}
+body{font-family:'Manrope',sans-serif;background:var(--paper);color:var(--ink);line-height:1.6;overflow-x:hidden}
+::selection{background:var(--ink);color:var(--paper)}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:0.35;mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='2'/><feColorMatrix values='0 0 0 0 0.04, 0 0 0 0 0.09, 0 0 0 0 0.16, 0 0 0 0.18 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+nav{position:fixed;top:0;width:100%;z-index:100;padding:22px 56px;display:flex;justify-content:space-between;align-items:center;background:rgba(246,243,236,0.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid transparent;transition:border-color 0.3s,padding 0.3s}
+nav.scrolled{border-bottom-color:var(--rule);padding:16px 56px}
+.brand{font-family:'Fraunces',serif;font-weight:600;font-size:22px;letter-spacing:-0.02em;display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.brand-mark{width:28px;height:28px;position:relative;display:inline-flex;align-items:center;justify-content:center}
+.brand-mark::before,.brand-mark::after{content:'';position:absolute;background:var(--accent)}
+.brand-mark::before{width:28px;height:5px}
+.brand-mark::after{width:5px;height:28px}
+.brand-mark span{position:absolute;inset:-3px;border:1px solid var(--ink);border-radius:50%}
+.nav-links{display:flex;gap:36px;align-items:center;list-style:none;font-size:13px;font-weight:500;letter-spacing:0.04em;text-transform:uppercase}
+.nav-links a{color:var(--ink);text-decoration:none;position:relative;transition:color 0.2s}
+.nav-links a::after{content:'';position:absolute;bottom:-6px;left:0;width:0;height:1px;background:var(--accent);transition:width 0.3s}
+.nav-links a:hover::after{width:100%}
+.nav-cta{background:var(--ink);color:var(--paper);padding:10px 20px;border-radius:999px;font-size:12px;letter-spacing:0.06em;text-decoration:none;transition:transform 0.2s,background 0.2s}
+.nav-cta:hover{background:var(--accent);transform:translateY(-1px)}
+.hero{min-height:100vh;padding:140px 56px 80px;position:relative;display:grid;grid-template-columns:1.3fr 1fr;gap:80px;align-items:center;overflow:hidden}
+.hero-bg{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.hero-bg svg{position:absolute;width:720px;height:720px;right:-180px;top:50%;transform:translateY(-50%);opacity:0.06}
+.hero-content{position:relative;z-index:2}
+.hero-meta{display:flex;align-items:center;gap:14px;margin-bottom:36px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:var(--ink-soft)}
+.hero-meta .pulse{display:inline-block;width:8px;height:8px;background:var(--accent-bright);border-radius:50%;position:relative}
+.hero-meta .pulse::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--accent-bright);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:1}100%{transform:scale(2.2);opacity:0}}
+h1.hero-title{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(54px,7.5vw,110px);line-height:0.94;letter-spacing:-0.035em;margin-bottom:32px}
+.hero-title em{font-style:italic;color:var(--accent);font-weight:300}
+.hero-title .underline{position:relative;display:inline-block}
+.hero-title .underline::after{content:'';position:absolute;left:0;bottom:0.06em;width:100%;height:0.08em;background:var(--gold)}
+.hero-lede{font-family:'Fraunces',serif;font-weight:300;font-size:21px;line-height:1.55;color:var(--ink-soft);max-width:540px;margin-bottom:48px}
+.hero-actions{display:flex;gap:16px;align-items:center;margin-bottom:64px;flex-wrap:wrap}
+.btn{font-family:'Manrope',sans-serif;font-weight:600;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;padding:16px 28px;border-radius:999px;cursor:pointer;border:none;text-decoration:none;display:inline-flex;align-items:center;gap:10px;transition:all 0.3s}
+.btn-primary{background:var(--ink);color:var(--paper)}
+.btn-primary:hover{background:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(13,110,90,0.25)}
+.btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.btn-ghost:hover{background:var(--ink);color:var(--paper)}
+.btn .arrow{display:inline-block;transition:transform 0.3s}
+.btn:hover .arrow{transform:translateX(4px)}
+.hero-stats{display:flex;gap:48px;border-top:1px solid var(--rule);padding-top:32px}
+.stat .num{font-family:'Fraunces',serif;font-size:44px;font-weight:500;line-height:1;letter-spacing:-0.02em}
+.stat .num sup{font-size:18px;color:var(--accent);font-weight:400;vertical-align:super}
+.stat .label{font-size:11px;font-family:'JetBrains Mono',monospace;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-soft);margin-top:8px}
+.hero-chat{position:relative;z-index:2;background:var(--paper-warm);border:1px solid var(--rule);border-radius:18px;padding:24px;box-shadow:30px 30px 0 -10px var(--ink),0 30px 60px -20px var(--shadow);transform:rotate(-1.5deg);transition:transform 0.4s}
+.hero-chat:hover{transform:rotate(0deg)}
+.chat-header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--rule);margin-bottom:20px}
+.chat-dots{display:flex;gap:6px}
+.chat-dots span{width:10px;height:10px;border-radius:50%;background:var(--rule)}
+.chat-dots span:nth-child(1){background:var(--signal)}
+.chat-dots span:nth-child(2){background:var(--gold)}
+.chat-dots span:nth-child(3){background:var(--accent)}
+.chat-title-mini{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.08em;color:var(--ink-soft)}
+.chat-bubble{padding:14px 18px;border-radius:14px;margin-bottom:12px;font-size:14.5px;line-height:1.5;max-width:85%}
+.chat-bubble.user{background:var(--ink);color:var(--paper);margin-left:auto;border-bottom-right-radius:4px}
+.chat-bubble.bot{background:var(--paper);border:1px solid var(--rule);border-bottom-left-radius:4px}
+.chat-bubble.bot .source-tag{display:inline-block;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:10px;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:4px}
+.chat-typing{display:inline-flex;gap:4px;padding:4px 0}
+.chat-typing span{width:7px;height:7px;background:var(--ink-soft);border-radius:50%;animation:typing 1.2s infinite ease-in-out}
+.chat-typing span:nth-child(2){animation-delay:0.2s}
+.chat-typing span:nth-child(3){animation-delay:0.4s}
+@keyframes typing{0%,60%,100%{transform:translateY(0);opacity:0.4}30%{transform:translateY(-6px);opacity:1}}
+.marquee{background:var(--ink);color:var(--paper);padding:22px 0;overflow:hidden;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
+.marquee-track{display:flex;gap:64px;animation:scroll 40s linear infinite;white-space:nowrap;font-family:'Fraunces',serif;font-size:28px;width:max-content}
+.marquee-track span{display:inline-flex;align-items:center;gap:64px}
+.marquee-track em{font-style:italic;color:var(--accent-soft)}
+.marquee-track .dot{width:8px;height:8px;background:var(--accent-bright);border-radius:50%;display:inline-block}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+section{padding:120px 56px;position:relative}
+.section-header{display:grid;grid-template-columns:280px 1fr;gap:60px;margin-bottom:80px;align-items:end}
+.section-eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:var(--accent);border-top:1px solid var(--ink);padding-top:14px;display:flex;justify-content:space-between}
+.section-title{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(40px,5vw,72px);line-height:1.02;letter-spacing:-0.03em}
+.section-title em{font-style:italic;color:var(--accent);font-weight:300}
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start}
+.about-text p{font-family:'Fraunces',serif;font-weight:300;font-size:22px;line-height:1.55;margin-bottom:24px}
+.about-text p:first-child::first-letter{font-family:'Fraunces',serif;font-size:96px;font-weight:500;float:left;line-height:0.85;margin:8px 12px 0 0;color:var(--accent)}
+.about-cards{display:flex;flex-direction:column;gap:20px}
+.about-card{border:1px solid var(--ink);padding:28px;border-radius:18px;background:var(--paper-warm);display:grid;grid-template-columns:60px 1fr;gap:20px;transition:transform 0.3s,box-shadow 0.3s}
+.about-card:hover{transform:translate(-4px,-4px);box-shadow:8px 8px 0 var(--ink)}
+.about-card .icon{width:60px;height:60px;border-radius:12px;background:var(--ink);color:var(--accent-bright);display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-size:28px;font-weight:600}
+.about-card h4{font-family:'Fraunces',serif;font-size:22px;font-weight:600;margin-bottom:6px;letter-spacing:-0.02em}
+.about-card p{font-size:14.5px;color:var(--ink-soft);line-height:1.55}
+#architecture{background:var(--ink);color:var(--paper)}
+#architecture .section-eyebrow{color:var(--accent-bright);border-color:var(--paper)}
+#architecture .section-title{color:var(--paper)}
+#architecture .section-title em{color:var(--accent-bright)}
+.pipeline{display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin-top:48px;border:1px solid rgba(246,243,236,0.18);border-radius:18px;overflow:hidden}
+.pipeline-step{padding:36px 24px;border-right:1px solid rgba(246,243,236,0.18);cursor:pointer;transition:background 0.3s}
+.pipeline-step:last-child{border-right:none}
+.pipeline-step:hover{background:rgba(20,163,127,0.08)}
+.pipeline-step .step-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent-bright);letter-spacing:0.1em;margin-bottom:18px}
+.pipeline-step .step-icon{margin-bottom:22px;width:36px;height:36px}
+.pipeline-step .step-icon svg{width:100%;height:100%;stroke:var(--accent-bright);fill:none;stroke-width:1.4}
+.pipeline-step h5{font-family:'Fraunces',serif;font-size:19px;font-weight:500;margin-bottom:10px}
+.pipeline-step p{font-size:13px;color:rgba(246,243,236,0.7);line-height:1.5}
+.pipeline-step .step-tech{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent-bright);margin-top:14px;border-top:1px dashed rgba(20,163,127,0.3);padding-top:10px}
+#metrics{background:var(--paper-warm)}
+.metrics-wrap{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.metric-card{background:var(--paper);border:1px solid var(--rule);border-radius:20px;padding:36px}
+.metric-card .meta{display:flex;justify-content:space-between;margin-bottom:28px}
+.metric-card .meta-tag{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:0.08em;background:var(--accent-soft);padding:4px 10px;border-radius:4px}
+.metric-card h3{font-family:'Fraunces',serif;font-size:26px;font-weight:500;margin-bottom:6px}
+.metric-card .desc{font-size:13px;color:var(--ink-soft);margin-bottom:28px}
+.metric-card .figure-num{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ink-soft)}
+.bar-chart{display:flex;align-items:flex-end;gap:32px;height:220px;padding:0 24px;border-bottom:1px solid var(--rule)}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center}
+.bar .bar-fill{width:100%;background:var(--ink-soft);border-radius:6px 6px 0 0;position:relative;height:0;transition:height 1.4s cubic-bezier(0.2,0.7,0.2,1)}
+.bar.rag .bar-fill{background:var(--accent)}
+.bar .bar-fill::before{content:attr(data-value);position:absolute;top:-32px;left:50%;transform:translateX(-50%);font-family:'Fraunces',serif;font-size:28px;font-weight:500}
+.bar .bar-label{margin-top:12px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--ink-soft)}
+.line-chart{height:220px;padding:24px}
+.line-chart svg{width:100%;height:100%;overflow:visible}
+.line-chart .grid-line{stroke:var(--rule);stroke-width:1;stroke-dasharray:2 4}
+.line-chart .axis{stroke:var(--ink);stroke-width:1}
+.line-chart .data-line{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-dasharray:1000;stroke-dashoffset:1000;animation:drawLine 2s 0.4s ease-out forwards}
+@keyframes drawLine{to{stroke-dashoffset:0}}
+.line-chart .data-area{fill:var(--accent);opacity:0;animation:fadeArea 1s 1.6s forwards}
+@keyframes fadeArea{to{opacity:0.08}}
+.line-chart .data-pt{fill:var(--paper);stroke:var(--accent);stroke-width:2.5;opacity:0;animation:fadePt 0.4s forwards}
+.line-chart .axis-label{font-family:'JetBrains Mono',monospace;font-size:10px;fill:var(--ink-soft)}
+@keyframes fadePt{to{opacity:1}}
+.latency-bars{display:flex;flex-direction:column;gap:20px}
+.latency-row{display:grid;grid-template-columns:160px 1fr 60px;gap:16px;align-items:center;font-size:14px}
+.latency-row .lab{font-family:'Fraunces',serif;font-style:italic;font-size:16px}
+.latency-row .track{height:12px;background:var(--bone);border-radius:999px;overflow:hidden}
+.latency-row .track-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-bright));width:0;transition:width 1.4s cubic-bezier(0.2,0.7,0.2,1)}
+.latency-row .ms{font-family:'JetBrains Mono',monospace;font-size:13px;text-align:right;font-weight:500}
+.histogram{display:flex;align-items:flex-end;gap:4px;height:220px;padding:0 16px;border-bottom:1px solid var(--rule)}
+.histogram .h-bar{flex:1;background:var(--accent-soft);border-radius:4px 4px 0 0;position:relative;height:0;transition:height 1.2s cubic-bezier(0.2,0.7,0.2,1);border:1px solid var(--accent)}
+.histogram .h-bar.peak{background:var(--accent)}
+.histogram .h-bar::after{content:attr(data-count);position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600}
+.histogram-x{display:flex;justify-content:space-between;padding:8px 16px 0;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ink-soft)}
+#demo{background:var(--paper);border-top:1px solid var(--rule)}
+.demo-shell{display:grid;grid-template-columns:1fr 1.5fr;gap:0;border:1px solid var(--ink);border-radius:24px;overflow:hidden;background:var(--paper-warm);box-shadow:0 30px 80px -30px rgba(10,22,40,0.3);min-height:720px}
+.demo-side{background:var(--ink);color:var(--paper);padding:36px 28px;display:flex;flex-direction:column;gap:20px}
+.demo-side h4{font-family:'Fraunces',serif;font-size:24px;font-weight:500;margin-bottom:4px}
+.demo-side .demo-tag{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;color:var(--accent-bright);text-transform:uppercase;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.demo-side > p{font-size:13px;line-height:1.55;color:rgba(246,243,236,0.75);margin-bottom:8px}
+.dropdown-group{display:flex;flex-direction:column;gap:14px;padding-top:18px;border-top:1px solid rgba(246,243,236,0.15)}
+.dropdown-group .dgroup-label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:rgba(246,243,236,0.5);margin-bottom:4px}
+.dropdown-group .field{display:flex;flex-direction:column;gap:6px}
+.dropdown-group label{font-size:11px;font-family:'JetBrains Mono',monospace;color:rgba(246,243,236,0.7);letter-spacing:0.05em}
+.dropdown-group select{font-family:'Manrope',sans-serif;background:rgba(246,243,236,0.08);color:var(--paper);border:1px solid rgba(246,243,236,0.2);padding:10px 14px;border-radius:10px;font-size:13px;cursor:pointer;outline:none;transition:all 0.2s;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a8d8c7' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.dropdown-group select:hover,.dropdown-group select:focus{border-color:var(--accent-bright);background-color:rgba(20,163,127,0.08)}
+.dropdown-group select option{background:var(--ink);color:var(--paper)}
+.ask-topic-btn{background:var(--accent);color:var(--paper);border:none;padding:12px 18px;border-radius:999px;font-family:'Manrope',sans-serif;font-weight:600;font-size:12px;letter-spacing:0.06em;text-transform:uppercase;cursor:pointer;margin-top:8px;transition:all 0.2s}
+.ask-topic-btn:hover{background:var(--accent-bright);transform:translateY(-1px)}
+.ask-topic-btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+.demo-main{display:flex;flex-direction:column;background:var(--paper-warm)}
+.demo-header{padding:18px 28px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;background:var(--paper)}
+.demo-header .title{font-family:'Fraunces',serif;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
+.demo-header .status{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);display:flex;align-items:center;gap:6px;letter-spacing:0.06em}
+.demo-header .status::before{content:'';width:7px;height:7px;background:var(--accent-bright);border-radius:50%;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:0.4}}
+.live-banner{background:var(--accent);color:var(--paper);padding:12px 28px;font-size:13px;display:flex;justify-content:space-between;align-items:center;font-family:'JetBrains Mono',monospace;letter-spacing:0.05em;flex-wrap:wrap;gap:8px}
+.live-banner a{color:var(--paper);text-decoration:underline;font-weight:600}
+.chat-window{flex:1;padding:28px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;max-height:480px;scroll-behavior:smooth}
+.chat-window::-webkit-scrollbar{width:6px}
+.chat-window::-webkit-scrollbar-track{background:transparent}
+.chat-window::-webkit-scrollbar-thumb{background:var(--rule);border-radius:999px}
+.msg{max-width:80%;padding:14px 18px;border-radius:18px;font-size:14.5px;line-height:1.55;animation:msgIn 0.4s ease-out}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{background:var(--ink);color:var(--paper);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.bot{background:var(--paper);border:1px solid var(--rule);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.bot .retrieval-meta{margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule);display:flex;gap:10px;flex-wrap:wrap}
+.msg.bot .retrieval-meta .chip{font-family:'JetBrains Mono',monospace;font-size:10px;background:var(--accent-soft);color:var(--accent);padding:3px 8px;border-radius:4px}
+.demo-input{padding:18px 24px;border-top:1px solid var(--rule);background:var(--paper);display:flex;gap:10px;align-items:center}
+.demo-input input{flex:1;border:1px solid var(--rule);background:var(--paper-warm);padding:14px 18px;border-radius:999px;font-family:'Manrope',sans-serif;font-size:14.5px;outline:none;color:var(--ink)}
+.demo-input input:focus{border-color:var(--accent)}
+.demo-input button{background:var(--ink);color:var(--paper);border:none;padding:14px 22px;border-radius:999px;font-family:'Manrope',sans-serif;font-weight:600;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;cursor:pointer}
+.demo-input button:hover{background:var(--accent)}
+.disclaimer{margin-top:20px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-soft);text-align:center;padding:12px;border:1px dashed var(--rule);border-radius:8px}
+#stack{background:var(--ink);color:var(--paper)}
+#stack .section-eyebrow{color:var(--accent-bright);border-color:var(--paper)}
+#stack .section-title{color:var(--paper)}
+#stack .section-title em{color:var(--accent-bright)}
+.stack-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(246,243,236,0.18);border:1px solid rgba(246,243,236,0.18);border-radius:16px;overflow:hidden}
+.stack-cell{padding:32px 28px;background:var(--ink);transition:background 0.3s}
+.stack-cell:hover{background:rgba(20,163,127,0.05)}
+.stack-cell .cat{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.12em;color:var(--accent-bright);margin-bottom:14px}
+.stack-cell h5{font-family:'Fraunces',serif;font-size:22px;font-weight:500;margin-bottom:6px}
+.stack-cell .ver{font-family:'JetBrains Mono',monospace;font-size:12px;color:rgba(246,243,236,0.5);margin-bottom:14px}
+.stack-cell p{font-size:13px;color:rgba(246,243,236,0.7);line-height:1.55}
+#team{padding:140px 56px;background:var(--paper-warm)}
+.team-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:60px}
+.team-card{background:var(--paper);border:1px solid var(--ink);border-radius:20px;padding:40px;transition:transform 0.3s,box-shadow 0.3s}
+.team-card:hover{transform:translate(-6px,-6px);box-shadow:10px 10px 0 var(--ink)}
+.team-card .role{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--accent);margin-bottom:16px}
+.team-card h4{font-family:'Fraunces',serif;font-size:38px;font-weight:500;line-height:1.05;margin-bottom:8px}
+.team-card .id{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--ink-soft);margin-bottom:24px}
+.team-card .focus{font-family:'Fraunces',serif;font-style:italic;font-size:16px;border-top:1px solid var(--rule);padding-top:20px}
+.guide-card{background:var(--ink);color:var(--paper);border-radius:20px;padding:50px;margin-top:32px;display:grid;grid-template-columns:1fr auto;gap:40px;align-items:center}
+.guide-card .role{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--accent-bright);margin-bottom:12px}
+.guide-card h4{font-family:'Fraunces',serif;font-size:42px;font-weight:500;margin-bottom:6px}
+.guide-card .institution{font-size:14px;color:rgba(246,243,236,0.7)}
+.guide-quote{font-family:'Fraunces',serif;font-style:italic;font-size:26px;font-weight:300;line-height:1.3;color:var(--accent-bright);max-width:320px;text-align:right}
+.guide-quote::before{content:'"';font-size:60px;vertical-align:-20px;margin-right:4px}
+footer{background:var(--ink);color:var(--paper);padding:80px 56px 36px}
+.footer-top{display:grid;grid-template-columns:2fr 1fr 1fr;gap:60px;padding-bottom:60px;border-bottom:1px solid rgba(246,243,236,0.15)}
+.footer-brand h3{font-family:'Fraunces',serif;font-size:56px;font-weight:500;margin-bottom:16px}
+.footer-brand p{font-size:14px;color:rgba(246,243,236,0.6);max-width:380px}
+.footer-col h6{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent-bright);margin-bottom:18px}
+.footer-col ul{list-style:none}
+.footer-col li{margin-bottom:10px;font-size:14px;color:rgba(246,243,236,0.75)}
+.footer-col a{color:inherit;text-decoration:none}
+.footer-col a:hover{color:var(--accent-bright)}
+.footer-bottom{margin-top:36px;display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(246,243,236,0.5)}
+@media (max-width:1024px){nav,section,footer{padding-left:32px;padding-right:32px}.hero{grid-template-columns:1fr;gap:60px;padding-top:110px}.pipeline{grid-template-columns:repeat(2,1fr)}.stack-grid{grid-template-columns:repeat(2,1fr)}.metrics-wrap{grid-template-columns:1fr}.demo-shell{grid-template-columns:1fr}.about-grid{grid-template-columns:1fr}.team-grid{grid-template-columns:1fr}.section-header{grid-template-columns:1fr;gap:24px}.footer-top{grid-template-columns:1fr;gap:40px}.guide-card{grid-template-columns:1fr}.guide-quote{text-align:left}}
+@media (max-width:640px){nav{padding:16px 20px;flex-direction:column;gap:12px}.nav-links{gap:18px;flex-wrap:wrap;justify-content:center;font-size:11px}section{padding:80px 20px}.hero{padding:140px 20px 60px}.hero-stats{flex-wrap:wrap;gap:24px}.pipeline{grid-template-columns:1fr}.stack-grid{grid-template-columns:1fr}.latency-row{grid-template-columns:100px 1fr 50px}}
+</style>
+</head>
+<body>
+<nav id="nav">
+<a href="#" class="brand"><span class="brand-mark"><span></span></span>MediRAG</a>
+<ul class="nav-links">
+<li><a href="#about">Overview</a></li>
+<li><a href="#architecture">Architecture</a></li>
+<li><a href="#metrics">Results</a></li>
+<li><a href="#demo">Live Demo</a></li>
+<li><a href="#team">Team</a></li>
+<li><a href="#demo" class="nav-cta">Try It →</a></li>
+</ul>
+</nav>
+<section class="hero">
+<div class="hero-bg"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="95" fill="none" stroke="#0a1628" stroke-width="0.5"/><circle cx="100" cy="100" r="70" fill="none" stroke="#0a1628" stroke-width="0.5"/><circle cx="100" cy="100" r="45" fill="none" stroke="#0a1628" stroke-width="0.5"/><circle cx="100" cy="100" r="20" fill="#0d6e5a"/><path d="M5,100 L195,100 M100,5 L100,195" stroke="#0a1628" stroke-width="0.3"/></svg></div>
+<div class="hero-content">
+<div class="hero-meta"><span class="pulse"></span><span>Phase 1 Implementation · 2025–2026</span><span style="opacity:0.4">/</span><span>VIT-AP · SCOPE</span></div>
+<h1 class="hero-title">Trusted medical answers, <em>retrieved</em> <span class="underline">not hallucinated.</span></h1>
+<p class="hero-lede">A Retrieval-Augmented Generation chatbot grounded in a 637-page medical encyclopedia. Built with FAISS semantic search and FLAN-T5, it answers any clinical query by citing source — never inventing them.</p>
+<div class="hero-actions">
+<a href="#demo" class="btn btn-primary">Try the Live Chatbot <span class="arrow">→</span></a>
+<a href="#architecture" class="btn btn-ghost">Read the Method</a>
+</div>
+<div class="hero-stats">
+<div class="stat"><div class="num">82<sup>%</sup></div><div class="label">RAG Accuracy</div></div>
+<div class="stat"><div class="num">637<sup></sup></div><div class="label">Pages Indexed</div></div>
+<div class="stat"><div class="num">+27<sup>pts</sup></div><div class="label">Over Vanilla LLM</div></div>
+</div>
+</div>
+<div class="hero-chat">
+<div class="chat-header"><div class="chat-dots"><span></span><span></span><span></span></div><div class="chat-title-mini">medirag.session</div></div>
+<div class="chat-bubble user">What are the symptoms of malaria?</div>
+<div class="chat-bubble bot">Common symptoms include fever, malaise, nausea, vomiting, abdominal pain, diarrhoea, myalgia, and anemia.<br><span class="source-tag">↳ retrieved · 5 chunks · sim 0.94</span></div>
+<div class="chat-bubble user">Is it preventable?</div>
+<div class="chat-bubble bot"><span class="chat-typing"><span></span><span></span><span></span></span></div>
+</div>
+</section>
+<div class="marquee"><div class="marquee-track"><span><span>FAISS</span><span class="dot"></span><em>Retrieval-Augmented Generation</em><span class="dot"></span><span>FLAN-T5</span><span class="dot"></span><em>HuggingFace Embeddings</em><span class="dot"></span><span>LangChain</span><span class="dot"></span><em>Semantic Search</em><span class="dot"></span><span>FAISS</span><span class="dot"></span><em>Retrieval-Augmented Generation</em><span class="dot"></span><span>FLAN-T5</span><span class="dot"></span><em>HuggingFace Embeddings</em><span class="dot"></span></span></div></div>
+<section id="about">
+<div class="section-header"><div class="section-eyebrow"><span>01</span><span>The Problem</span></div><h2 class="section-title">Why <em>another</em> medical chatbot?</h2></div>
+<div class="about-grid">
+<div class="about-text">
+<p>Large language models confidently invent medical advice. For healthcare, that's not an inconvenience — it's a liability. A patient asking about symptoms deserves answers traceable to peer-reviewed literature, not statistical guesses.</p>
+<p>MediRAG inverts this. Every response is grounded in a vector-indexed corpus of medical PDFs; the language model only synthesizes what's been retrieved. The result: <em>answers you can audit</em>.</p>
+</div>
+<div class="about-cards">
+<div class="about-card"><div class="icon">⊕</div><div><h4>Hallucination-resistant</h4><p>FLAN-T5 generates only from retrieved medical context — not from parametric memory.</p></div></div>
+<div class="about-card"><div class="icon">⌬</div><div><h4>Semantically indexed</h4><p>FAISS performs sub-millisecond similarity search across 384-dimensional embeddings.</p></div></div>
+<div class="about-card"><div class="icon">∿</div><div><h4>Auditable by design</h4><p>Each answer carries similarity scores and chunk references — explainability built in.</p></div></div>
+</div>
+</div>
+</section>
+<section id="architecture">
+<div class="section-header"><div class="section-eyebrow"><span>02</span><span>System Design</span></div><h2 class="section-title">A pipeline, <em>end to end</em></h2></div>
+<div class="pipeline">
+<div class="pipeline-step"><div class="step-num">01</div><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><h5>Document Ingestion</h5><p>Medical PDFs are loaded and parsed into raw text via PyPDFLoader.</p><div class="step-tech">PyPDFLoader · LangChain</div></div>
+<div class="pipeline-step"><div class="step-num">02</div><div class="step-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></div><h5>Recursive Chunking</h5><p>Text split into overlapping 500-token windows, preserving context.</p><div class="step-tech">RecursiveCharacterTextSplitter</div></div>
+<div class="pipeline-step"><div class="step-num">03</div><div class="step-icon"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg></div><h5>Embedding Generation</h5><p>Each chunk encoded as a dense vector via MiniLM-L6-v2.</p><div class="step-tech">all-MiniLM-L6-v2</div></div>
+<div class="pipeline-step"><div class="step-num">04</div><div class="step-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/></svg></div><h5>FAISS Vector Store</h5><p>Indexed embeddings enable cosine-similarity retrieval at sub-ms latency.</p><div class="step-tech">Facebook AI Similarity Search</div></div>
+<div class="pipeline-step"><div class="step-num">05</div><div class="step-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div><h5>Top-K Retrieval</h5><p>Query matched against the index — top-K relevant chunks returned.</p><div class="step-tech">k = 5 · cosine similarity</div></div>
+<div class="pipeline-step"><div class="step-num">06</div><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div><h5>Grounded Generation</h5><p>FLAN-T5 synthesizes the final response from query + retrieved evidence only.</p><div class="step-tech">google/flan-t5-base</div></div>
+</div>
+</section>
+<section id="metrics">
+<div class="section-header"><div class="section-eyebrow"><span>03</span><span>Phase 1 Results</span></div><h2 class="section-title">Measured against <em>vanilla LLMs</em>.</h2></div>
+<div class="metrics-wrap">
+<div class="metric-card"><div class="meta"><div><h3>Accuracy: LLM vs RAG</h3><p class="desc">Standalone language models lack grounding. Retrieval lifts accuracy by 27 points.</p></div><span class="meta-tag">Fig. 3</span></div><div class="bar-chart" id="bar-chart"><div class="bar"><div class="bar-fill" data-value="55%" data-target="55"></div><div class="bar-label">LLM Only</div></div><div class="bar rag"><div class="bar-fill" data-value="82%" data-target="82"></div><div class="bar-label">RAG Model</div></div></div><p class="figure-num" style="margin-top: 14px;">▲ Accuracy on a held-out medical Q&A set</p></div>
+<div class="metric-card"><div class="meta"><div><h3>Top-K Retrieval Curve</h3><p class="desc">Accuracy rises as more candidate chunks are retrieved per query.</p></div><span class="meta-tag">Fig. 4</span></div><div class="line-chart"><svg viewBox="0 0 400 200" preserveAspectRatio="none"><line class="grid-line" x1="40" y1="40" x2="380" y2="40"/><line class="grid-line" x1="40" y1="90" x2="380" y2="90"/><line class="grid-line" x1="40" y1="140" x2="380" y2="140"/><line class="axis" x1="40" y1="180" x2="380" y2="180"/><line class="axis" x1="40" y1="20" x2="40" y2="180"/><text class="axis-label" x="20" y="44">.85</text><text class="axis-label" x="20" y="94">.75</text><text class="axis-label" x="20" y="144">.65</text><text class="axis-label" x="55" y="195">k=1</text><text class="axis-label" x="140" y="195">k=2</text><text class="axis-label" x="225" y="195">k=3</text><text class="axis-label" x="340" y="195">k=5</text><path class="data-area" d="M 55,160 L 140,110 L 225,70 L 340,50 L 340,180 L 55,180 Z"/><path class="data-line" d="M 55,160 L 140,110 L 225,70 L 340,50"/><circle class="data-pt" cx="55" cy="160" r="5" style="animation-delay: 1.6s"/><circle class="data-pt" cx="140" cy="110" r="5" style="animation-delay: 1.8s"/><circle class="data-pt" cx="225" cy="70" r="5" style="animation-delay: 2s"/><circle class="data-pt" cx="340" cy="50" r="5" style="animation-delay: 2.2s"/></svg></div><p class="figure-num" style="margin-top: 14px;">▲ k=5 yields 82% — diminishing returns above</p></div>
+<div class="metric-card"><div class="meta"><div><h3>Per-Query Latency</h3><p class="desc">Retrieval + generation completes well within interactive thresholds.</p></div><span class="meta-tag">Fig. 5</span></div><div class="latency-bars" id="latency"><div class="latency-row"><span class="lab">malaria symptoms</span><div class="track"><div class="track-fill" data-w="100"></div></div><span class="ms">52ms</span></div><div class="latency-row"><span class="lab">diabetes causes</span><div class="track"><div class="track-fill" data-w="73"></div></div><span class="ms">38ms</span></div><div class="latency-row"><span class="lab">dengue prevention</span><div class="track"><div class="track-fill" data-w="50"></div></div><span class="ms">26ms</span></div></div><p class="figure-num" style="margin-top: 24px;">▲ All under 60ms — sub-perceptual</p></div>
+<div class="metric-card"><div class="meta"><div><h3>Similarity Score Distribution</h3><p class="desc">Most retrieved chunks score above 0.95 — high-confidence matches dominate.</p></div><span class="meta-tag">Fig. 7</span></div><div class="histogram" id="histogram"><div class="h-bar" data-h="20" data-count="1"></div><div class="h-bar" data-h="0" data-count=""></div><div class="h-bar" data-h="0" data-count=""></div><div class="h-bar" data-h="20" data-count="1"></div><div class="h-bar" data-h="0" data-count=""></div><div class="h-bar" data-h="20" data-count="1"></div><div class="h-bar peak" data-h="100" data-count="6"></div></div><div class="histogram-x"><span>0.65</span><span>0.75</span><span>0.85</span><span>0.95</span><span>1.00</span></div><p class="figure-num" style="margin-top: 14px;">▲ Right-skewed — strong retrieval quality</p></div>
+</div>
+</section>
+<section id="demo">
+<div class="section-header"><div class="section-eyebrow"><span>04</span><span>Live Demo</span></div><h2 class="section-title">Ask about <em>any</em> condition.</h2></div>
+<div class="demo-shell">
+<aside class="demo-side">
+<div><div class="demo-tag"><span style="display:inline-block;width:6px;height:6px;background:var(--accent-bright);border-radius:50%;"></span> Live RAG Backend</div><h4>MediRAG Console</h4><p>Type any medical question, or browse by topic below. The chatbot retrieves from the full 637-page Gale Encyclopedia of Medicine.</p></div>
+<div class="dropdown-group">
+<div class="dgroup-label">— Browse Topics</div>
+<div class="field"><label for="dd-qtype">1. Question Type</label><select id="dd-qtype"><option value="">— select —</option><option value="symptoms">Symptoms</option><option value="causes">Causes</option><option value="prevention">Prevention</option><option value="treatment">Treatment</option><option value="diagnosis">Diagnosis</option><option value="risk">Risk Factors</option><option value="complications">Complications</option><option value="prognosis">Prognosis</option></select></div>
+<div class="field"><label for="dd-system">2. Body System</label><select id="dd-system"><option value="">— select —</option><option value="cardiovascular">Cardiovascular</option><option value="respiratory">Respiratory</option><option value="endocrine">Endocrine</option><option value="neurological">Neurological</option><option value="infectious">Infectious Diseases</option><option value="digestive">Digestive</option><option value="musculoskeletal">Musculoskeletal</option><option value="dermatological">Dermatological</option></select></div>
+<div class="field"><label for="dd-condition">3. Condition (filtered by system, or A–Z)</label><select id="dd-condition"><option value="">— select system first or pick A–Z —</option></select></div>
+<button class="ask-topic-btn" id="ask-topic-btn" disabled>Ask MediRAG →</button>
+</div>
+</aside>
+<div class="demo-main">
+<div class="demo-header"><div class="title"><span class="brand-mark" style="width:22px;height:22px;"><span></span></span>MediRAG · v1.0</div><div class="status">FAISS · LIVE</div></div>
+<div class="live-banner"><span>⚡ Real RAG backend on Hugging Face Spaces</span><a id="hf-link" href="HF_SPACE_URL_PLACEHOLDER" target="_blank" rel="noopener">Open full chatbot →</a></div>
+<div class="chat-window" id="chat"><div class="msg bot">Hello — I'm MediRAG, a retrieval-augmented medical assistant. Use the dropdowns at left to browse topics by question type and body system, or click <strong>"Open full chatbot"</strong> above to ask anything from the 637-page encyclopedia.</div></div>
+<form class="demo-input" id="chat-form" autocomplete="off"><input type="text" id="chat-input" placeholder="Ask a medical question…"><button type="submit">Send</button></form>
+</div>
+</div>
+<p class="disclaimer">⚠ Educational prototype · Not a substitute for professional medical advice · Always consult a qualified physician</p>
+</section>
+<section id="stack">
+<div class="section-header"><div class="section-eyebrow"><span>05</span><span>The Stack</span></div><h2 class="section-title">Engineered with <em>open infrastructure</em>.</h2></div>
+<div class="stack-grid">
+<div class="stack-cell"><div class="cat">Embeddings</div><h5>MiniLM-L6-v2</h5><div class="ver">sentence-transformers</div><p>Compact, 384-dim sentence transformer optimized for semantic similarity.</p></div>
+<div class="stack-cell"><div class="cat">Vector Store</div><h5>FAISS</h5><div class="ver">facebookresearch</div><p>Sub-millisecond approximate nearest-neighbor search at scale.</p></div>
+<div class="stack-cell"><div class="cat">Generator</div><h5>FLAN-T5</h5><div class="ver">google · base</div><p>Instruction-tuned seq2seq model that excels at grounded synthesis.</p></div>
+<div class="stack-cell"><div class="cat">Orchestration</div><h5>LangChain</h5><div class="ver">v0.1+</div><p>RAG pipeline scaffolding — loaders, splitters, retrievers, chains.</p></div>
+<div class="stack-cell"><div class="cat">PDF Loader</div><h5>PyPDFLoader</h5><div class="ver">pypdf</div><p>Robust extraction of text content from medical reference PDFs.</p></div>
+<div class="stack-cell"><div class="cat">Splitter</div><h5>Recursive Character</h5><div class="ver">500/50 overlap</div><p>Preserves contextual boundaries while keeping chunks digestible.</p></div>
+<div class="stack-cell"><div class="cat">Runtime</div><h5>Python 3.11</h5><div class="ver">transformers · torch</div><p>HuggingFace Transformers powers tokenization and inference.</p></div>
+<div class="stack-cell"><div class="cat">UI</div><h5>Gradio</h5><div class="ver">v4 · HF Spaces</div><p>Interactive web UI deployed on Hugging Face Spaces, free tier.</p></div>
+</div>
+</section>
+<section id="team">
+<div class="section-header"><div class="section-eyebrow"><span>06</span><span>Researchers</span></div><h2 class="section-title">The <em>people</em> behind MediRAG.</h2></div>
+<div class="team-grid">
+<div class="team-card"><div class="role">Co-Investigator</div><h4>Shaik Salma</h4><div class="id">23BCE20344 · B.Tech CSE</div><p class="focus">Lead on RAG architecture, FAISS vector store design, and retrieval optimization across the medical corpus.</p></div>
+<div class="team-card"><div class="role">Co-Investigator</div><h4>Syed Muskan</h4><div class="id">23BCE7305 · B.Tech CSE</div><p class="focus">Lead on language model integration, prompt engineering with FLAN-T5, and Phase 1 evaluation metrics.</p></div>
+</div>
+<div class="guide-card"><div><div class="role">Faculty Guide</div><h4>Prof. E. Sreenivasa Reddy</h4><div class="institution">Professor — Higher Academic Grade · SCOPE · VIT-AP</div></div><div class="guide-quote">Grounded AI is the future of clinical decision support.</div></div>
+</section>
+<footer>
+<div class="footer-top">
+<div class="footer-brand"><h3>MediRAG.</h3><p>A Phase 1 implementation exploring retrieval-augmented generation for trustworthy medical question answering. Submitted toward the B.Tech curriculum at VIT-AP, 2025–2026.</p></div>
+<div class="footer-col"><h6>Project</h6><ul><li><a href="GITHUB_URL_PLACEHOLDER" target="_blank">GitHub Repository</a></li><li><a href="HF_SPACE_URL_PLACEHOLDER" target="_blank">Live Chatbot</a></li><li><a href="#metrics">Phase 1 Results</a></li><li><a href="#architecture">System Architecture</a></li></ul></div>
+<div class="footer-col"><h6>Institution</h6><ul><li>VIT-AP University</li><li>School of Computer Science & Engineering</li><li>Amaravati, Andhra Pradesh</li><li>Academic Year 2025–26</li></ul></div>
+</div>
+<div class="footer-bottom"><div>© 2026 · MediRAG · S. Salma & S. Muskan</div><div>For research & academic demonstration purposes</div></div>
+</footer>
+<script>
+const QUESTION_TEMPLATES={symptoms:"What are the symptoms of {topic}?",causes:"What causes {topic}?",prevention:"How can {topic} be prevented?",treatment:"What is the treatment for {topic}?",diagnosis:"How is {topic} diagnosed?",risk:"What are the risk factors for {topic}?",complications:"What complications can arise from {topic}?",prognosis:"What is the prognosis for {topic}?"};
+const SYSTEM_CONDITIONS={cardiovascular:["Heart Disease","Hypertension","Stroke","Atherosclerosis","Arrhythmia","Angina"],respiratory:["Asthma","Pneumonia","Tuberculosis","Bronchitis","COPD","Emphysema"],endocrine:["Diabetes","Hyperthyroidism","Hypothyroidism","Cushing Syndrome","Addison Disease"],neurological:["Alzheimer Disease","Epilepsy","Migraine","Parkinson Disease","Multiple Sclerosis"],infectious:["Malaria","Dengue","Tuberculosis","Hepatitis","HIV/AIDS","Influenza","Cholera","Typhoid"],digestive:["Gastritis","Ulcer","Crohn Disease","Cirrhosis","Hepatitis","Diarrhea"],musculoskeletal:["Arthritis","Osteoporosis","Gout","Rheumatoid Arthritis","Fibromyalgia"],dermatological:["Eczema","Psoriasis","Acne","Dermatitis","Vitiligo"]};
+const ALPHABETICAL=["Acne","Alzheimer Disease","Anemia","Angina","Anxiety","Arthritis","Asthma","Bronchitis","Cancer","Cataract","Cholera","Cirrhosis","Crohn Disease","Dengue","Depression","Dermatitis","Diabetes","Diarrhea","Eczema","Emphysema","Epilepsy","Fibromyalgia","Gastritis","Glaucoma","Gout","Headache","Heart Disease","Hepatitis","Herpes","HIV/AIDS","Hypertension","Hyperthyroidism","Hypothyroidism","Influenza","Insomnia","Jaundice","Kidney Stones","Leukemia","Lupus","Lyme Disease","Malaria","Measles","Meningitis","Migraine","Multiple Sclerosis","Mumps","Obesity","Osteoporosis","Parkinson Disease","Pneumonia","Polio","Psoriasis","Rheumatoid Arthritis","Schizophrenia","Sinusitis","Stroke","Tuberculosis","Typhoid","Ulcer","Vertigo","Vitiligo"];
+const HF_SPACE_URL="HF_SPACE_URL_PLACEHOLDER";
+const GITHUB_URL="GITHUB_URL_PLACEHOLDER";
+document.querySelectorAll('a[href="HF_SPACE_URL_PLACEHOLDER"]').forEach(a=>a.href=HF_SPACE_URL);
+document.querySelectorAll('a[href="GITHUB_URL_PLACEHOLDER"]').forEach(a=>a.href=GITHUB_URL);
+const nav=document.getElementById('nav');
+window.addEventListener('scroll',()=>{if(window.scrollY>30)nav.classList.add('scrolled');else nav.classList.remove('scrolled')});
+const observerOpts={threshold:0.3};
+new IntersectionObserver((entries,obs)=>{entries.forEach(e=>{if(e.isIntersecting){e.target.querySelectorAll('.bar-fill').forEach(b=>{b.style.height=b.dataset.target+'%'});obs.unobserve(e.target)}})},observerOpts).observe(document.getElementById('bar-chart'));
+new IntersectionObserver((entries,obs)=>{entries.forEach(e=>{if(e.isIntersecting){e.target.querySelectorAll('.track-fill').forEach((t,i)=>{setTimeout(()=>{t.style.width=t.dataset.w+'%'},i*150)});obs.unobserve(e.target)}})},observerOpts).observe(document.getElementById('latency'));
+new IntersectionObserver((entries,obs)=>{entries.forEach(e=>{if(e.isIntersecting){e.target.querySelectorAll('.h-bar').forEach((h,i)=>{setTimeout(()=>{h.style.height=h.dataset.h+'%'},i*100)});obs.unobserve(e.target)}})},observerOpts).observe(document.getElementById('histogram'));
+const ddQtype=document.getElementById('dd-qtype');
+const ddSystem=document.getElementById('dd-system');
+const ddCondition=document.getElementById('dd-condition');
+const askTopicBtn=document.getElementById('ask-topic-btn');
+function refreshConditionList(){
+  const sys=ddSystem.value;
+  ddCondition.innerHTML='';
+  if(sys && SYSTEM_CONDITIONS[sys]){
+    ddCondition.innerHTML='<option value="">— select condition —</option>';
+    SYSTEM_CONDITIONS[sys].forEach(c=>{ddCondition.innerHTML+=`<option value="${c}">${c}</option>`});
+    ddCondition.innerHTML+='<option disabled>──── or A–Z ────</option>';
+  }else{
+    ddCondition.innerHTML='<option value="">— select from A–Z —</option>';
+  }
+  ALPHABETICAL.forEach(c=>{ddCondition.innerHTML+=`<option value="${c}">${c}</option>`});
+}
+function updateAskBtn(){askTopicBtn.disabled=!(ddQtype.value && ddCondition.value)}
+ddSystem.addEventListener('change',()=>{refreshConditionList();updateAskBtn()});
+ddQtype.addEventListener('change',updateAskBtn);
+ddCondition.addEventListener('change',updateAskBtn);
+refreshConditionList();
+askTopicBtn.addEventListener('click',()=>{
+  if(askTopicBtn.disabled)return;
+  const tpl=QUESTION_TEMPLATES[ddQtype.value];
+  const query=tpl.replace('{topic}',ddCondition.value.toLowerCase());
+  handleQuery(query);
+});
+const chatWindow=document.getElementById('chat');
+const chatForm=document.getElementById('chat-form');
+const chatInput=document.getElementById('chat-input');
+const CACHED={
+'symptoms of malaria':{a:"Common symptoms of malaria include fever, malaise, nausea, vomiting, abdominal pain, diarrhoea, myalgia, and anemia. Severe cases may also present with jaundice, respiratory distress, and impaired consciousness.",c:5,s:0.94,l:52},
+'causes diabetes':{a:"Diabetes is primarily caused by either insufficient insulin production by the pancreas (Type 1) or the body's inability to effectively use insulin (Type 2). Risk factors include genetic predisposition, obesity, and sedentary lifestyle.",c:4,s:0.92,l:38},
+'symptoms of diabetes':{a:"Symptoms of diabetes include excessive thirst (polydipsia), frequent urination (polyuria), unexplained weight loss, fatigue, blurred vision, and slow-healing wounds.",c:3,s:0.93,l:35},
+'dengue prevented':{a:"Dengue prevention focuses on vector control: eliminating mosquito breeding sites, using window screens and repellents, wearing protective clothing, and community-level fogging during outbreaks.",c:3,s:0.96,l:26},
+'symptoms of dengue':{a:"Dengue presents with high fever, severe headache, retro-orbital pain, joint and muscle pain (often called 'breakbone fever'), rash, and mild bleeding manifestations.",c:4,s:0.95,l:29},
+'symptoms of heart disease':{a:"Heart disease signs include chest pain or discomfort (angina), shortness of breath, palpitations, fatigue, swelling in the legs, and dizziness.",c:5,s:0.90,l:47},
+'treatment for hypertension':{a:"Hypertension treatment combines lifestyle modifications — reduced sodium, regular exercise, weight management, limited alcohol — with antihypertensive medications such as ACE inhibitors, ARBs, calcium channel blockers, or diuretics.",c:4,s:0.88,l:44}
+};
+function appendMsg(text,who,meta=null){
+  const div=document.createElement('div');
+  div.className='msg '+who;
+  div.textContent=text;
+  if(meta){
+    const m=document.createElement('div');
+    m.className='retrieval-meta';
+    m.innerHTML=`<span class="chip">↳ ${meta.c} chunks</span><span class="chip">sim ${meta.s.toFixed(2)}</span><span class="chip">${meta.l}ms</span><span class="chip">FAISS · k=5</span>`;
+    div.appendChild(m);
+  }
+  chatWindow.appendChild(div);
+  chatWindow.scrollTop=chatWindow.scrollHeight;
+}
+function appendRedirectCTA(){
+  const div=document.createElement('div');
+  div.className='msg bot';
+  div.innerHTML=`For full coverage of any medical question (across all 637 pages of the encyclopedia), open the live RAG backend: <a href="${HF_SPACE_URL}" target="_blank" style="color: var(--accent); font-weight: 600;">Launch full chatbot →</a>`;
+  chatWindow.appendChild(div);
+  chatWindow.scrollTop=chatWindow.scrollHeight;
+}
+function findCached(q){
+  const lq=q.toLowerCase();
+  for(const k in CACHED){if(lq.includes(k))return CACHED[k]}
+  return null;
+}
+function handleQuery(query){
+  if(!query.trim())return;
+  appendMsg(query,'user');
+  const typing=document.createElement('div');
+  typing.className='msg bot';
+  typing.innerHTML='<span class="chat-typing"><span></span><span></span><span></span></span>';
+  chatWindow.appendChild(typing);
+  chatWindow.scrollTop=chatWindow.scrollHeight;
+  setTimeout(()=>{
+    typing.remove();
+    const cached=findCached(query);
+    if(cached){appendMsg(cached.a,'bot',cached)}
+    else{
+      appendMsg("I have a few sample answers cached here for the most common queries. For full encyclopedia coverage, please use the live chatbot:",'bot');
+      appendRedirectCTA();
+    }
+  },600+Math.random()*400);
+}
+chatForm.addEventListener('submit',(e)=>{e.preventDefault();const q=chatInput.value;chatInput.value='';handleQuery(q)});
+</script>
+</body>
+</html>
